@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Vacha-Vikas | वाचा-विकास</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@700;900&display=swap');
+        body { font-family: 'Poppins', sans-serif; background: #f8fafc; overflow: hidden; touch-action: manipulation; }
+        .hidden { display: none !important; }
+        .active-press:active { transform: scale(0.92); }
+        .card-bg { background: white; border-radius: 40px; box-shadow: 0 15px 20px -5px rgba(0, 0, 0, 0.1); border-bottom: 6px solid #cbd5e1; }
+        .shake { animation: shake 0.4s; }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-8px); }
+            75% { transform: translateX(8px); }
+        }
+        .mic-active { animation: pulse 1.2s infinite; background: #ef4444 !important; }
+        @keyframes pulse {
+            0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+            70% { transform: scale(1.05); box-shadow: 0 0 0 15px rgba(239, 68, 68, 0); }
+            100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
+        /* Custom scroll for long vertical lists if needed */
+        .scroll-container { overflow-y: auto; max-height: 60vh; width: 100%; padding: 10px; }
+    </style>
+</head>
+<body class="bg-slate-50">
+
+    <div id="app" class="max-w-md mx-auto h-screen flex flex-col p-6">
+        
+        <header class="text-center py-4 flex justify-between items-center">
+            <h1 class="text-3xl font-black text-indigo-900 tracking-tight">वाचा-विकास</h1>
+            <div id="progress-tag" class="hidden bg-indigo-100 text-indigo-700 px-3 py-1 rounded-full text-[10px] font-bold">
+                <span id="items-left">0</span> LEFT
+            </div>
+        </header>
+
+        <div id="screen-lang" class="flex-grow flex flex-col justify-center gap-4">
+            <button onclick="selectLang('mr')" class="bg-orange-500 text-white p-6 rounded-3xl text-3xl font-black shadow-xl active-press">मराठी</button>
+            <button onclick="selectLang('hi')" class="bg-blue-600 text-white p-6 rounded-3xl text-3xl font-black shadow-xl active-press">हिन्दी</button>
+            <button onclick="selectLang('en')" class="bg-emerald-600 text-white p-6 rounded-3xl text-3xl font-black shadow-xl active-press">English</button>
+        </div>
+
+        <div id="screen-modes" class="hidden flex-grow flex flex-col gap-4 justify-center">
+            <button onclick="initMode('pics')" class="bg-white p-5 rounded-3xl shadow-lg border-l-8 border-purple-500 flex justify-between items-center active-press">
+                <span class="text-2xl font-bold" id="m1">चित्रे</span><span class="text-4xl">🖼️</span>
+            </button>
+            <button onclick="initMode('speech')" class="bg-white p-5 rounded-3xl shadow-lg border-l-8 border-green-500 flex justify-between items-center active-press">
+                <span class="text-2xl font-bold" id="m4">स्पीच थेरपी</span><span class="text-4xl">🗣️</span>
+            </button>
+            <button onclick="initMode('math')" class="bg-white p-5 rounded-3xl shadow-lg border-l-8 border-red-500 flex justify-between items-center active-press">
+                <span class="text-2xl font-bold" id="m2">गणित</span><span class="text-4xl">🔢</span>
+            </button>
+            <button onclick="initMode('eng')" class="bg-white p-5 rounded-3xl shadow-lg border-l-8 border-blue-500 flex justify-between items-center active-press">
+                <span class="text-2xl font-bold" id="m3">इंग्रजी</span><span class="text-4xl">🔤</span>
+            </button>
+        </div>
+
+        <div id="screen-game" class="hidden flex-grow flex flex-col">
+            <div class="flex justify-start mb-2">
+                <button onclick="goHome()" id="exitBtn" class="bg-slate-900 text-white px-6 py-2 rounded-full font-bold text-xs active-press uppercase">Back</button>
+            </div>
+
+            <div id="display" class="flex-grow card-bg p-6 flex flex-col items-center justify-center text-center overflow-hidden">
+                </div>
+
+            <div class="h-24 flex items-center justify-center mt-2" id="footer">
+                <button id="nextBtn" class="bg-indigo-600 text-white w-full py-4 rounded-3xl text-2xl font-black shadow-xl active-press" onclick="render()">NEXT</button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        let currentLang = 'mr', currentMode = '', pool = [], targetItem = null, correctAnswer = null;
+
+        const masterData = [
+            { id: "v1", mr: "आंबा", hi: "आम", en: "Mango", img: "🥭" },
+            { id: "v2", mr: "वाघ", hi: "बाघ", en: "Tiger", img: "🐅" },
+            { id: "v3", mr: "हत्ती", hi: "हाथी", en: "Elephant", img: "🐘" },
+            { id: "v4", mr: "घर", hi: "घर", en: "House", img: "🏠" },
+            { id: "v5", mr: "बस", hi: "बस", en: "Bus", img: "🚌" },
+            { id: "v6", mr: "मासा", hi: "मछली", en: "Fish", img: "🐟" },
+            { id: "v7", mr: "सूर्य", hi: "सूरज", en: "Sun", img: "☀️" },
+            { id: "v8", mr: "विमान", hi: "विमान", en: "Plane", img: "✈️" }
+        ];
+
+        const ui = {
+            mr: { m1:"चित्रे", m2:"गणित", m3:"इंग्रजी", m4:"स्पीच थेरपी", exit:"बाहेर", next:"पुढील", correct:"बरोबर!", wrong:"चुकीचे!", end:"पूर्ण झाले!" },
+            hi: { m1:"चित्र", m2:"गणित", m3:"अंग्रेजी", m4:"स्पीच थेरपी", exit:"बाहर", next:"अगला", correct:"सही!", wrong:"गलत!", end:"समाप्त!" },
+            en: { m1:"Pictures", m2:"Math", m3:"English", m4:"Speech", exit:"Exit", next:"Next", correct:"Correct!", wrong:"Wrong!", end:"All Done!" }
+        };
+
+        function selectLang(l) {
+            currentLang = l;
+            ['m1','m2','m3','m4'].forEach(k => document.getElementById(k).innerText = ui[l][k]);
+            show('screen-modes');
+        }
+
+        function show(id) {
+            ['screen-lang', 'screen-modes', 'screen-game'].forEach(s => document.getElementById(s).classList.add('hidden'));
+            document.getElementById(id).classList.remove('hidden');
+            if(id === 'screen-game') document.getElementById('progress-tag').classList.remove('hidden');
+            else document.getElementById('progress-tag').classList.add('hidden');
+        }
+
+        function goHome() { show('screen-modes'); window.speechSynthesis.cancel(); }
+
+        function speak(t) {
+            window.speechSynthesis.cancel();
+            const u = new SpeechSynthesisUtterance(t);
+            u.lang = (currentLang === 'mr') ? 'mr-IN' : (currentLang === 'hi' ? 'hi-IN' : 'en-US');
+            window.speechSynthesis.speak(u);
+        }
+
+        function markUsed(id) {
+            let used = JSON.parse(localStorage.getItem('vv_v2_used') || "[]");
+            if (!used.includes(id)) {
+                used.push(id);
+                localStorage.setItem('vv_v2_used', JSON.stringify(used));
+            }
+        }
+
+        function initMode(m) {
+            currentMode = m;
+            const used = JSON.parse(localStorage.getItem('vv_v2_used') || "[]");
+            if (m === 'pics' || m === 'speech') pool = masterData.filter(d => !used.includes(d.id)).sort(() => Math.random() - 0.5);
+            else if (m === 'eng') pool = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").filter(l => !used.includes("L_"+l)).sort(() => Math.random() - 0.5);
+            else pool = Array.from({length: 10}, () => Math.floor(Math.random() * 20));
+            
+            document.getElementById('exitBtn').innerText = ui[currentLang].exit;
+            document.getElementById('nextBtn').innerText = ui[currentLang].next;
+            show('screen-game');
+            render();
+        }
+
+        function render() {
+            const screen = document.getElementById('display');
+            const footer = document.getElementById('footer');
+            const countLabel = document.getElementById('items-left');
+            
+            screen.classList.remove('shake');
+            screen.innerHTML = "";
+            footer.classList.add('hidden');
+            countLabel.innerText = pool.length;
+
+            if (pool.length === 0 && currentMode !== 'math') {
+                screen.innerHTML = `<h2 class="text-3xl font-black text-indigo-900">${ui[currentLang].end}</h2><div class="text-8xl mt-6">🏆</div>`;
+                speak(ui[currentLang].end);
+                return;
+            }
+
+            targetItem = pool.pop();
+
+            if (currentMode === 'pics') {
+                markUsed(targetItem.id); 
+                footer.classList.remove('hidden');
+                screen.innerHTML = `<div class="text-[120px] mb-2">${targetItem.img}</div><div class="text-5xl font-black mb-8">${targetItem[currentLang]}</div><button onclick="speak('${targetItem[currentLang]}')" class="w-28 h-28 bg-indigo-50 border-4 border-indigo-400 rounded-full flex items-center justify-center active-press"><span class="text-5xl">🔊</span></button>`;
+                speak(targetItem[currentLang]);
+
+            } else if (currentMode === 'math') {
+                const a = Math.floor(Math.random()*10), b = Math.floor(Math.random()*10);
+                correctAnswer = a + b;
+                const opts = [correctAnswer, correctAnswer+2, correctAnswer-1, correctAnswer+1].sort(() => Math.random() - 0.5);
+                screen.innerHTML = `<h2 class="text-6xl font-black mb-6 text-red-500">${a}+${b}</h2>
+                    <div class="flex flex-col gap-3 w-full scroll-container">
+                        ${opts.map(o => `<button onclick="validate(${o})" class="w-full bg-slate-100 py-4 rounded-2xl text-3xl font-black border-2 border-slate-200 active-press">${o}</button>`).join('')}
+                    </div>`;
+
+            } else if (currentMode === 'eng') {
+                correctAnswer = targetItem;
+                const opts = [targetItem, 'S', 'B', 'M'].sort(() => Math.random() - 0.5);
+                screen.innerHTML = `<h2 class="text-[120px] font-black text-blue-600">${targetItem}</h2>
+                    <div class="flex flex-col gap-3 w-full scroll-container">
+                        ${opts.map(o => `<button onclick="validate('${o}')" class="w-full bg-blue-50 py-4 rounded-2xl text-3xl font-black border-2 border-blue-200 active-press">${o}</button>`).join('')}
+                    </div>`;
+
+            } else if (currentMode === 'speech') {
+                screen.innerHTML = `<div class="text-8xl mb-4">${targetItem.img}</div><h2 class="text-4xl font-black mb-8 text-green-700">${targetItem[currentLang]}</h2><button id="micBtn" onclick="runMic('${targetItem[currentLang]}')" class="w-36 h-36 bg-green-500 rounded-full flex items-center justify-center shadow-xl active-press"><span class="text-5xl text-white">🎤</span></button><p id="st" class="mt-6 font-bold text-slate-400 uppercase">Touch & Speak</p><div id="heard-txt" class="mt-2 text-indigo-400 font-bold italic h-6"></div>`;
+            }
+        }
+
+        function validate(choice) {
+            const screen = document.getElementById('display');
+            if (choice == correctAnswer) {
+                if(currentMode === 'eng') markUsed("L_"+correctAnswer);
+                if(currentMode === 'speech') markUsed(targetItem.id);
+                speak(ui[currentLang].correct);
+                screen.innerHTML = `<div class="text-[120px]">✅</div>`;
+                setTimeout(render, 1000);
+            } else {
+                speak(ui[currentLang].wrong); 
+                screen.classList.remove('shake');
+                void screen.offsetWidth; 
+                screen.classList.add('shake');
+            }
+        }
+
+        function runMic(goal) {
+            const recognition = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
+            recognition.lang = (currentLang === 'mr') ? 'mr-IN' : (currentLang === 'hi' ? 'hi-IN' : 'en-US');
+            const btn = document.getElementById('micBtn'), status = document.getElementById('st'), ht = document.getElementById('heard-txt');
+            btn.classList.add('mic-active');
+            status.innerText = "LISTENING...";
+            ht.innerText = "";
+            recognition.start();
+            recognition.onresult = (event) => {
+                btn.classList.remove('mic-active');
+                const result = event.results[0][0].transcript.toLowerCase().trim();
+                ht.innerText = '"' + result + '"';
+                if (result.includes(goal.toLowerCase())) {
+                    correctAnswer = result; 
+                    validate(result);
+                } else {
+                    speak(ui[currentLang].wrong);
+                    status.innerText = "TRY AGAIN!";
+                    document.getElementById('display').classList.add('shake');
+                }
+            };
+            recognition.onerror = () => { btn.classList.remove('mic-active'); status.innerText = "MIC ERROR!"; };
+        }
+    </script>
+</body>
+</html>
